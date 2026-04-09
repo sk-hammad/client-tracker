@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f4;
+      --bg3: #eeede9;
+      --text: #1a1a1a;
+      --text2: #6b6b6b;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.2);
+      --radius: 8px;
+      --radius-lg: 12px;
+      --green: #1D9E75;
+      --blue: #185FA5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1b;
+        --bg2: #252524;
+        --bg3: #2e2e2c;
+        --text: #f0efeb;
+        --text2: #9e9d99;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; font-size: 14px; }
+    .page { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 12px; }
+    .app-title { font-size: 22px; font-weight: 600; color: var(--text); }
+    .app-subtitle { font-size: 13px; color: var(--text2); margin-top: 2px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+    .stat-card { background: var(--bg); border-radius: var(--radius); padding: 1rem; border: 0.5px solid var(--border); }
+    .stat-label { font-size: 11px; color: var(--text2); margin-bottom: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .stat-value { font-size: 20px; font-weight: 600; color: var(--text); }
+    .stat-value.green { color: var(--green); }
+    .card { background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border); overflow: hidden; }
+    .tabs { display: flex; gap: 4px; background: var(--bg2); border-radius: var(--radius); padding: 3px; margin-bottom: 1.25rem; width: fit-content; border: 0.5px solid var(--border); }
+    .tab { padding: 7px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--text2); border: none; background: transparent; font-family: inherit; transition: background 0.15s; }
+    .tab.active { background: var(--bg); color: var(--text); font-weight: 600; border: 0.5px solid var(--border); }
+    .section-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 0.5px solid var(--border); flex-wrap: wrap; gap: 8px; }
+    .section-title { font-size: 14px; font-weight: 600; }
+    .btn { background: transparent; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 8px 14px; font-size: 13px; cursor: pointer; color: var(--text); font-family: inherit; transition: background 0.15s; white-space: nowrap; }
+    .btn:hover { background: var(--bg2); }
+    .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .btn.primary:hover { opacity: 0.85; }
+    .btn.danger { color: #E24B4A; border-color: rgba(226,75,74,0.2); }
+    .btn.danger:hover { background: #FCEBEB; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+    thead th { text-align: left; padding: 9px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text2); font-weight: 600; border-bottom: 0.5px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--bg2); }
+    tbody tr { border-bottom: 0.5px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg2); }
+    tbody td { padding: 10px 14px; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .badge.won { background: #E1F5EE; color: #0F6E56; }
+    .badge.pending { background: #FAEEDA; color: #854F0B; }
+    .badge.lost { background: #FCEBEB; color: #A32D2D; }
+    .badge.rental { background: #E6F1FB; color: #185FA5; }
+    .badge.purchase { background: #EAF3DE; color: #3B6D11; }
+    .badge.lease { background: #EEEDFE; color: #534AB7; }
+    .badge.consultation { background: #FAEEDA; color: #854F0B; }
+    .badge.other { background: #F1EFE8; color: #5F5E5A; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: flex-start; justify-content: center; z-index: 200; padding: 2rem 1rem; overflow-y: auto; }
+    .modal { background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border2); padding: 1.5rem; width: 100%; max-width: 480px; }
+    .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 1.25rem; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; display: block; }
+    .form-input { width: 100%; padding: 9px 11px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; transition: box-shadow 0.15s; }
+    .form-input:focus { outline: none; box-shadow: 0 0 0 2px rgba(24,95,165,0.25); border-color: var(--blue); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .req-section { background: var(--bg2); border-radius: var(--radius); padding: 14px; margin-top: 4px; border: 0.5px solid var(--border); }
+    .req-section-title { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .avatar { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+    .client-cell { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    .client-cell span { overflow: hidden; text-overflow: ellipsis; }
+    .actions-cell { display: flex; gap: 4px; }
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--text2); font-size: 14px; }
+    .search-input { padding: 7px 11px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; width: 190px; }
+    .search-input:focus { outline: none; box-shadow: 0 0 0 2px rgba(24,95,165,0.25); }
+    .hidden { display: none !important; }
+    @media(max-width:600px){ .form-row{grid-template-columns:1fr;} .search-input{width:130px;} thead th:nth-child(n+4){display:none;} tbody td:nth-child(n+4){display:none;} }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div>
+      <div class="app-title">Client Tracker</div>
+      <div class="app-subtitle">Manage your clients, requirements &amp; deals</div>
+    </div>
+    <button class="btn primary" id="addClientBtn">+ Add client</button>
+  </div>
+
+  <div class="stats-grid" id="statsGrid"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="deals">All deals</button>
+    <button class="tab" data-tab="clients">Clients</button>
+    <button class="tab" data-tab="requirements">Requirements</button>
+  </div>
+
+  <!-- Deals tab -->
+  <div id="tab-deals">
+    <div class="card">
+      <div class="section-header">
+        <div class="section-title">Deal history</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input class="search-input" id="dealSearch" placeholder="Search deals..." />
+          <button class="btn sm" id="addDealBtn">+ Add deal</button>
+        </div>
+      </div>
+      <table>
+        <colgroup><col style="width:18%"><col style="width:22%"><col style="width:13%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:12%"></colgroup>
+        <thead><tr><th>Client</th><th>Deal title</th><th>Amount</th><th>Date</th><th>Type</th><th>Status</th><th></th></tr></thead>
+        <tbody id="dealsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Clients tab -->
+  <div id="tab-clients" class="hidden">
+    <div class="card">
+      <div class="section-header">
+        <div class="section-title">All clients</div>
+        <input class="search-input" id="clientSearch" placeholder="Search clients..." />
+      </div>
+      <table>
+        <colgroup><col style="width:22%"><col style="width:18%"><col style="width:22%"><col style="width:15%"><col style="width:9%"><col style="width:14%"></colgroup>
+        <thead><tr><th>Client</th><th>Company</th><th>Email</th><th>Earned</th><th>Deals</th><th></th></tr></thead>
+        <tbody id="clientsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Requirements tab -->
+  <div id="tab-requirements" class="hidden">
+    <div class="card">
+      <div class="section-header">
+        <div class="section-title">Client requirements</div>
+        <input class="search-input" id="reqSearch" placeholder="Search..." />
+      </div>
+      <table>
+        <colgroup><col style="width:20%"><col style="width:13%"><col style="width:16%"><col style="width:18%"><col style="width:17%"><col style="width:16%"></colgroup>
+        <thead><tr><th>Client</th><th>Type</th><th>Property</th><th>Budget</th><th>Location</th><th>Size / BHK</th></tr></thead>
+        <tbody id="reqBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Client modal -->
+<div id="clientModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-title" id="clientModalTitle">Add client</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">First name *</label><input class="form-input" id="c_fname" placeholder="Jane" /></div>
+      <div class="form-group"><label class="form-label">Last name</label><input class="form-input" id="c_lname" placeholder="Smith" /></div>
+    </div>
+    <div class="form-group"><label class="form-label">Company</label><input class="form-input" id="c_company" placeholder="Acme Corp" /></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="c_email" type="email" placeholder="jane@acme.com" /></div>
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="c_phone" placeholder="+91 98765 43210" /></div>
+    </div>
+    <div class="req-section">
+      <div class="req-section-title">Client requirement</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Requirement type</label>
+          <select class="form-input" id="c_req_type" onchange="toggleReqFields()">
+            <option value="">— None —</option>
+            <option value="rental">Rental</option>
+            <option value="purchase">Purchase</option>
+            <option value="lease">Lease</option>
+            <option value="consultation">Consultation</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Property type</label>
+          <select class="form-input" id="c_prop_type">
+            <option value="">— Select —</option>
+            <option value="Residential">Residential</option>
+            <option value="Commercial">Commercial</option>
+            <option value="Office">Office</option>
+            <option value="Shop">Shop</option>
+            <option value="Plot">Plot</option>
+            <option value="Warehouse">Warehouse</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div id="req_extra_fields" class="hidden">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Min budget (₹)</label><input class="form-input" id="c_budget_min" type="number" placeholder="500000" /></div>
+          <div class="form-group"><label class="form-label">Max budget (₹)</label><input class="form-input" id="c_budget_max" type="number" placeholder="2000000" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Preferred location</label><input class="form-input" id="c_location" placeholder="Andheri, Mumbai" /></div>
+          <div class="form-group"><label class="form-label">BHK / Size</label><input class="form-input" id="c_size" placeholder="2 BHK / 1000 sqft" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Additional notes</label><textarea class="form-input" id="c_req_notes" rows="2" placeholder="Any specific requirements..."></textarea></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelClientModal">Cancel</button>
+      <button class="btn primary" id="saveClientBtn">Save client</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deal modal -->
+<div id="dealModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-title" id="dealModalTitle">Add deal</div>
+    <div class="form-group"><label class="form-label">Client *</label><select class="form-input" id="d_client"></select></div>
+    <div class="form-group"><label class="form-label">Deal title *</label><input class="form-input" id="d_title" placeholder="2BHK rental Andheri" /></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Amount (₹) *</label><input class="form-input" id="d_amount" type="number" placeholder="50000" /></div>
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="d_date" type="date" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Deal type</label>
+        <select class="form-input" id="d_type">
+          <option value="rental">Rental</option>
+          <option value="purchase">Purchase</option>
+          <option value="lease">Lease</option>
+          <option value="consultation">Consultation</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-input" id="d_status">
+          <option value="won">Won</option>
+          <option value="pending">Pending</option>
+          <option value="lost">Lost</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Notes</label><textarea class="form-input" id="d_notes" rows="2" placeholder="Optional notes..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelDealModal">Cancel</button>
+      <button class="btn primary" id="saveDealBtn">Save deal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const COLORS = ['#185FA5','#0F6E56','#854F0B','#993556','#3B6D11','#993C1D','#534AB7'];
+  let clients = [], deals = [], editClientId = null, editDealId = null;
+
+  function load() {
+    try { clients = JSON.parse(localStorage.getItem('ct_clients') || '[]'); } catch(e){ clients=[]; }
+    try { deals = JSON.parse(localStorage.getItem('ct_deals') || '[]'); } catch(e){ deals=[]; }
+  }
+  function save() {
+    localStorage.setItem('ct_clients', JSON.stringify(clients));
+    localStorage.setItem('ct_deals', JSON.stringify(deals));
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+  function initials(name) { return (name||'?').split(' ').filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+  function colorFor(id) { let h=0; for(let c of (id||'')) h=(h*31+c.charCodeAt(0))&0xffff; return COLORS[h%COLORS.length]; }
+  function fmt(n) { return '₹' + Number(n||0).toLocaleString('en-IN'); }
+  function fmtRange(min, max) {
+    if(!min && !max) return '—';
+    if(min && max) return fmt(min)+' – '+fmt(max);
+    if(min) return fmt(min)+'+';
+    return 'Up to '+fmt(max);
+  }
+
+  function toggleReqFields() {
+    const v = document.getElementById('c_req_type').value;
+    document.getElementById('req_extra_fields').classList.toggle('hidden', !v);
+  }
+
+  function renderStats() {
+    const wonDeals = deals.filter(d=>d.status==='won');
+    const total = wonDeals.reduce((s,d)=>s+Number(d.amount),0);
+    const pending = deals.filter(d=>d.status==='pending').reduce((s,d)=>s+Number(d.amount),0);
+    const rentalCount = deals.filter(d=>d.type==='rental').length;
+    const purchaseCount = deals.filter(d=>d.type==='purchase').length;
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-card"><div class="stat-label">Total earned</div><div class="stat-value green">${fmt(total)}</div></div>
+      <div class="stat-card"><div class="stat-label">Total clients</div><div class="stat-value">${clients.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Deals won</div><div class="stat-value">${wonDeals.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Pending value</div><div class="stat-value">${fmt(pending)}</div></div>
+      <div class="stat-card"><div class="stat-label">Rental deals</div><div class="stat-value">${rentalCount}</div></div>
+      <div class="stat-card"><div class="stat-label">Purchase deals</div><div class="stat-value">${purchaseCount}</div></div>
+    `;
+  }
+
+  function renderDeals() {
+    const q = document.getElementById('dealSearch').value.toLowerCase();
+    const rows = deals.filter(d => {
+      const cl = clients.find(c=>c.id===d.clientId);
+      const name = cl ? cl.fname+' '+(cl.lname||'')+' '+(cl.company||'') : '';
+      return (d.title+name+d.status+(d.type||'')).toLowerCase().includes(q);
+    }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    const body = document.getElementById('dealsBody');
+    if(!rows.length){ body.innerHTML=`<tr><td colspan="7"><div class="empty-state">No deals yet. Click "+ Add deal" to get started.</div></td></tr>`; return; }
+    body.innerHTML = rows.map(d => {
+      const cl = clients.find(c=>c.id===d.clientId);
+      const name = cl ? cl.fname+' '+(cl.lname||'') : 'Unknown';
+      const col = cl ? colorFor(cl.id) : '#888';
+      return `<tr>
+        <td><div class="client-cell"><div class="avatar" style="background:${col}22;color:${col}">${initials(name)}</div><span>${name}</span></div></td>
+        <td title="${d.title}">${d.title}</td>
+        <td style="font-weight:600">${fmt(d.amount)}</td>
+        <td style="color:var(--text2)">${d.date||'—'}</td>
+        <td>${d.type?`<span class="badge ${d.type}">${d.type}</span>`:'—'}</td>
+        <td><span class="badge ${d.status}">${d.status}</span></td>
+        <td><div class="actions-cell">
+          <button class="btn sm" onclick="openEditDeal('${d.id}')">Edit</button>
+          <button class="btn sm danger" onclick="deleteDeal('${d.id}')">Del</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderClients() {
+    const q = document.getElementById('clientSearch').value.toLowerCase();
+    const rows = clients.filter(c=>(c.fname+' '+(c.lname||'')+' '+(c.company||'')+(c.email||'')).toLowerCase().includes(q));
+    const body = document.getElementById('clientsBody');
+    if(!rows.length){ body.innerHTML=`<tr><td colspan="6"><div class="empty-state">No clients yet. Click "+ Add client" to get started.</div></td></tr>`; return; }
+    body.innerHTML = rows.map(c => {
+      const cDeals = deals.filter(d=>d.clientId===c.id);
+      const earned = cDeals.filter(d=>d.status==='won').reduce((s,d)=>s+Number(d.amount),0);
+      const col = colorFor(c.id);
+      const fullName = c.fname+' '+(c.lname||'');
+      return `<tr>
+        <td><div class="client-cell"><div class="avatar" style="background:${col}22;color:${col}">${initials(fullName)}</div><span style="font-weight:600">${fullName}</span></div></td>
+        <td style="color:var(--text2)">${c.company||'—'}</td>
+        <td style="color:var(--text2)" title="${c.email||''}">${c.email||'—'}</td>
+        <td style="font-weight:600;color:var(--green)">${fmt(earned)}</td>
+        <td>${cDeals.length}</td>
+        <td><div class="actions-cell">
+          <button class="btn sm" onclick="openEditClient('${c.id}')">Edit</button>
+          <button class="btn sm danger" onclick="deleteClient('${c.id}')">Del</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderRequirements() {
+    const q = document.getElementById('reqSearch').value.toLowerCase();
+    const rows = clients.filter(c => {
+      if(!c.req_type) return false;
+      const name = c.fname+' '+(c.lname||'')+' '+(c.company||'');
+      return (name+(c.req_type||'')+(c.prop_type||'')+(c.location||'')).toLowerCase().includes(q);
+    });
+    const body = document.getElementById('reqBody');
+    if(!rows.length){ body.innerHTML=`<tr><td colspan="6"><div class="empty-state">No requirements yet. Add a requirement when editing a client.</div></td></tr>`; return; }
+    body.innerHTML = rows.map(c => {
+      const col = colorFor(c.id);
+      const fullName = c.fname+' '+(c.lname||'');
+      return `<tr>
+        <td><div class="client-cell"><div class="avatar" style="background:${col}22;color:${col}">${initials(fullName)}</div><span>${fullName}</span></div></td>
+        <td>${c.req_type?`<span class="badge ${c.req_type}">${c.req_type}</span>`:'—'}</td>
+        <td style="color:var(--text2)">${c.prop_type||'—'}</td>
+        <td style="font-size:12px">${fmtRange(c.budget_min,c.budget_max)}</td>
+        <td style="color:var(--text2)">${c.location||'—'}</td>
+        <td style="color:var(--text2);font-size:12px">${c.size||'—'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function render() { renderStats(); renderDeals(); renderClients(); renderRequirements(); }
+
+  function populateClientSelect(selectedId) {
+    document.getElementById('d_client').innerHTML = clients.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${c.fname} ${c.lname||''}${c.company?' ('+c.company+')':''}</option>`).join('');
+  }
+
+  function getClientFormData() {
+    return { fname: document.getElementById('c_fname').value.trim(), lname: document.getElementById('c_lname').value.trim(), company: document.getElementById('c_company').value.trim(), email: document.getElementById('c_email').value.trim(), phone: document.getElementById('c_phone').value.trim(), req_type: document.getElementById('c_req_type').value, prop_type: document.getElementById('c_prop_type').value, budget_min: document.getElementById('c_budget_min').value, budget_max: document.getElementById('c_budget_max').value, location: document.getElementById('c_location').value.trim(), size: document.getElementById('c_size').value.trim(), req_notes: document.getElementById('c_req_notes').value.trim() };
+  }
+  function fillClientForm(c) {
+    ['c_fname','c_lname','c_company','c_email','c_phone','c_budget_min','c_budget_max','c_location','c_size'].forEach(id => { document.getElementById(id).value = c[id.replace('c_','')] || ''; });
+    document.getElementById('c_fname').value = c.fname||'';
+    document.getElementById('c_lname').value = c.lname||'';
+    document.getElementById('c_company').value = c.company||'';
+    document.getElementById('c_email').value = c.email||'';
+    document.getElementById('c_phone').value = c.phone||'';
+    document.getElementById('c_req_type').value = c.req_type||'';
+    document.getElementById('c_prop_type').value = c.prop_type||'';
+    document.getElementById('c_budget_min').value = c.budget_min||'';
+    document.getElementById('c_budget_max').value = c.budget_max||'';
+    document.getElementById('c_location').value = c.location||'';
+    document.getElementById('c_size').value = c.size||'';
+    document.getElementById('c_req_notes').value = c.req_notes||'';
+    toggleReqFields();
+  }
+
+  document.getElementById('addClientBtn').onclick = () => {
+    editClientId = null;
+    document.getElementById('clientModalTitle').textContent = 'Add client';
+    fillClientForm({});
+    document.getElementById('clientModal').classList.remove('hidden');
+  };
+  document.getElementById('cancelClientModal').onclick = () => document.getElementById('clientModal').classList.add('hidden');
+  document.getElementById('saveClientBtn').onclick = () => {
+    const data = getClientFormData();
+    if(!data.fname){ alert('First name is required'); return; }
+    if(editClientId) { Object.assign(clients.find(x=>x.id===editClientId), data); }
+    else { clients.push({ id: uid(), ...data }); }
+    save(); document.getElementById('clientModal').classList.add('hidden'); render();
+  };
+
+  function openEditClient(id) {
+    editClientId = id;
+    document.getElementById('clientModalTitle').textContent = 'Edit client';
+    fillClientForm(clients.find(x=>x.id===id));
+    document.getElementById('clientModal').classList.remove('hidden');
+  }
+  function deleteClient(id) {
+    if(!confirm('Delete this client and all their deals?')) return;
+    clients = clients.filter(c=>c.id!==id);
+    deals = deals.filter(d=>d.clientId!==id);
+    save(); render();
+  }
+
+  document.getElementById('addDealBtn').onclick = () => {
+    if(!clients.length){ alert('Please add a client first.'); return; }
+    editDealId = null;
+    document.getElementById('dealModalTitle').textContent = 'Add deal';
+    populateClientSelect(null);
+    ['d_title','d_amount','d_notes'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('d_date').value = new Date().toISOString().slice(0,10);
+    document.getElementById('d_status').value = 'won';
+    document.getElementById('d_type').value = 'rental';
+    document.getElementById('dealModal').classList.remove('hidden');
+  };
+  document.getElementById('cancelDealModal').onclick = () => document.getElementById('dealModal').classList.add('hidden');
+  document.getElementById('saveDealBtn').onclick = () => {
+    const title = document.getElementById('d_title').value.trim();
+    const amount = Number(document.getElementById('d_amount').value);
+    const clientId = document.getElementById('d_client').value;
+    if(!title){ alert('Deal title is required'); return; }
+    if(!amount||amount<=0){ alert('Enter a valid amount'); return; }
+    if(!clientId){ alert('Please select a client'); return; }
+    const data = { clientId, title, amount, date: document.getElementById('d_date').value, type: document.getElementById('d_type').value, status: document.getElementById('d_status').value, notes: document.getElementById('d_notes').value.trim() };
+    if(editDealId) { Object.assign(deals.find(d=>d.id===editDealId), data); }
+    else { deals.push({ id: uid(), ...data }); }
+    save(); document.getElementById('dealModal').classList.add('hidden'); render();
+  };
+  function openEditDeal(id) {
+    editDealId = id;
+    const d = deals.find(x=>x.id===id);
+    document.getElementById('dealModalTitle').textContent = 'Edit deal';
+    populateClientSelect(d.clientId);
+    document.getElementById('d_title').value = d.title;
+    document.getElementById('d_amount').value = d.amount;
+    document.getElementById('d_date').value = d.date||'';
+    document.getElementById('d_status').value = d.status;
+    document.getElementById('d_type').value = d.type||'rental';
+    document.getElementById('d_notes').value = d.notes||'';
+    document.getElementById('dealModal').classList.remove('hidden');
+  }
+  function deleteDeal(id) {
+    if(!confirm('Delete this deal?')) return;
+    deals = deals.filter(d=>d.id!==id);
+    save(); render();
+  }
+
+  document.querySelectorAll('.tab').forEach(t => t.onclick = function() {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    this.classList.add('active');
+    ['deals','clients','requirements'].forEach(name => {
+      document.getElementById('tab-'+name).classList.toggle('hidden', this.dataset.tab !== name);
+    });
+  });
+
+  document.getElementById('dealSearch').oninput = renderDeals;
+  document.getElementById('clientSearch').oninput = renderClients;
+  document.getElementById('reqSearch').oninput = renderRequirements;
+
+  load(); render();
+</script>
+</body>
+</html>
